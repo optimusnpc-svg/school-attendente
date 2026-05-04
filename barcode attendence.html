@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>QR Attendance Pro</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #f4f4f4; }
+        #reader { width: 400px; margin: auto; background: white; padding: 10px; border-radius: 10px; }
+        table { width: 80%; margin: 20px auto; border-collapse: collapse; background: white; }
+        th, td { border: 1px solid #ddd; padding: 10px; }
+        th { background: #007bff; color: white; }
+        .btn-export { background: #28a745; color: white; padding: 10px 20px; border: none; cursor: pointer; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <h2>Student Attendance System</h2>
+    <div id="reader"></div>
+    <div id="result" style="margin-top: 20px; font-weight: bold; color: green;"></div>
+
+    <table>
+        <thead>
+            <tr><th>Name</th><th>Time</th><th>Action</th></tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+    </table>
+
+    <button class="btn-export" onclick="exportCSV()">Download Excel List</button>
+
+<script>
+    const studentDatabase = {
+        "1001": "Alice Cooper",
+        "1002": "Bob Marley",
+        "STUDENT001": "John Doe"
+    };
+
+    function onScanSuccess(decodedText) {
+        // Stop scanning the same code over and over
+        if (window.lastScan === decodedText) return;
+        window.lastScan = decodedText;
+        setTimeout(() => { window.lastScan = null; }, 3000);
+
+        const name = studentDatabase[decodedText] || "Unknown Student (" + decodedText + ")";
+        const time = new Date().toLocaleTimeString();
+
+        // Save to LocalStorage
+        const attendance = JSON.parse(localStorage.getItem('att') || '[]');
+        attendance.push({ name, time, id: decodedText });
+        localStorage.setItem('att', JSON.stringify(attendance));
+
+        document.getElementById('result').innerText = "Logged: " + name;
+        renderTable();
+    }
+
+    function renderTable() {
+        const data = JSON.parse(localStorage.getItem('att') || '[]');
+        document.getElementById('logBody').innerHTML = data.reverse().map((entry, index) => `
+            <tr>
+                <td>${entry.name}</td>
+                <td>${entry.time}</td>
+                <td><button onclick="deleteRow(${index})">Delete</button></td>
+            </tr>
+        `).join('');
+    }
+
+    function deleteRow(index) {
+        let data = JSON.parse(localStorage.getItem('att') || '[]');
+        data.reverse(); // Match display order
+        data.splice(index, 1);
+        localStorage.setItem('att', JSON.stringify(data.reverse()));
+        renderTable();
+    }
+
+    function exportCSV() {
+        const data = JSON.parse(localStorage.getItem('att') || '[]');
+        let csv = "Name,Time,ID\n" + data.map(e => `${e.name},${e.time},${e.id}`).join("\n");
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'attendance.csv';
+        a.click();
+    }
+
+    // Start the Scanner
+    const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+    html5QrcodeScanner.render(onScanSuccess);
+
+    window.onload = renderTable;
+</script>
+</body>
+</html>
